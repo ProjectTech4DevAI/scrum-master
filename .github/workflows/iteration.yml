@@ -2,8 +2,8 @@ name: Kaapi Iteration Rollover & Reminder
 
 on:
   schedule:
-    # Every day 8:00 AM IST = 2:30 AM UTC
-    - cron: "30 2 * * *"
+    # Mon-Fri 7:30 AM IST = 2:00 AM UTC
+    - cron: "0 2 * * 1-5"
   workflow_dispatch:
     inputs:
       dry_run:
