@@ -358,6 +358,14 @@ STATE_ICONS = {
 
 STATE_SORT_ORDER = {s: i for i, s in enumerate(STATE_DISPLAY_ORDER)}
 
+# Within a status, list repos in this order; anything else (drafts, other repos) last
+REPO_SORT_ORDER = ["backend", "frontend", "guardrails"]
+
+
+def _repo_rank(identifier):
+    repo = identifier.split("#")[0]
+    return next((n for n, key in enumerate(REPO_SORT_ORDER) if key in repo), len(REPO_SORT_ORDER))
+
 
 def _display_state(state_name):
     return STATE_NAME_MAP.get(state_name.lower(), state_name)
@@ -471,7 +479,10 @@ def build_messages(iteration_data):
     for name in sorted(by_member.keys()):
         member_items = by_member[name]
         member_items.sort(
-            key=lambda i: STATE_SORT_ORDER.get(_display_state(i["status"]), 99)
+            key=lambda i: (
+                STATE_SORT_ORDER.get(_display_state(i["status"]), 99),
+                _repo_rank(i["identifier"]),
+            )
         )
 
         first_name = name.split("@")[0].split()[0].title()
