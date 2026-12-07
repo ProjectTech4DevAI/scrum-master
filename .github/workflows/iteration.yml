@@ -2,9 +2,7 @@ name: Kaapi Iteration Rollover & Reminder
 
 on:
   schedule:
-    # Mon-Fri 2:00 AM IST = 8:30 PM UTC the evening before (Sun-Thu)
-    # Set early on purpose: scheduled runs often start hours late, and this
-    # must still post before the 10 AM IST standup.
+    # Mon-Fri 2 AM IST; early because scheduled runs often start hours late
     - cron: "30 20 * * 0-4"
   workflow_dispatch:
     inputs:
@@ -17,9 +15,8 @@ on:
           - "false"
           - "true"
 
-# Runs at 8:30 PM UTC, so "today" must be the IST date
 env:
-  TZ: Asia/Kolkata
+  TZ: Asia/Kolkata # cron fires the UTC evening before; dates must be IST
 
 jobs:
   iteration:
@@ -37,20 +34,17 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      # Moves unfinished items of the last ended iteration into the current one
-      # and labels them carry-over. Idempotent: a no-op once nothing is left
-      # behind, so it runs daily and catches up if a run was missed.
+      # Idempotent, so a missed run catches up the next day
       - name: Carry over unfinished items
         run: python kaapi_iteration.py rollover $DRY_RUN
         env:
-          # Needs project write + issues/PR write; dry runs work with the read token
+          # Write token needed; read token is enough for dry runs
           GITHUB_TOKEN: ${{ secrets.PROJECTS_WRITE_TOKEN || secrets.PROJECTS_READ_TOKEN }}
 
-      # Once-a-day guard: a real (non dry-run) post saves a marker keyed by the
-      # IST date; later runs that day find it and skip posting.
+      # Post at most once per day
       - id: today
         if: ${{ !cancelled() }}
-        run: echo "date=$(TZ=Asia/Kolkata date +%F)" >> "$GITHUB_OUTPUT"
+        run: echo "date=$(date +%F)" >> "$GITHUB_OUTPUT"
 
       - id: posted
         if: ${{ !cancelled() }}
@@ -60,14 +54,14 @@ jobs:
           key: iteration-reminder-posted-${{ steps.today.outputs.date }}
           lookup-only: true
 
-      # Still posts when the rollover step failed; the job stays red.
+      # Posts even if rollover failed
       - name: Post carry-over / P0 / P1 reminder
         if: ${{ !cancelled() && (steps.posted.outputs.cache-hit != 'true' || github.event.inputs.dry_run == 'true') }}
         run: python kaapi_iteration.py remind $DRY_RUN
         env:
           GITHUB_TOKEN: ${{ secrets.PROJECTS_READ_TOKEN }}
           KAAPI_DISCORD_WEBHOOK: ${{ secrets.KAAPI_DISCORD_WEBHOOK }}
-          # Role to ping, e.g. <@&123456789012345678>; leave unset for no ping
+          # Role ping like <@&123...>; unset = no ping
           DISCORD_MENTION: ${{ vars.DISCORD_MENTION }}
 
       - if: ${{ success() && steps.posted.outputs.cache-hit != 'true' && github.event.inputs.dry_run != 'true' }}

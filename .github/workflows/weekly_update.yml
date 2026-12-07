@@ -2,9 +2,7 @@ name: Kaapi Weekly Update
 
 on:
   schedule:
-    # Mon & Fri 2:00 AM IST = 8:30 PM UTC the evening before (Sun & Thu)
-    # Set early on purpose: scheduled runs often start hours late, and this
-    # must still post before the 10 AM IST standup.
+    # Mon & Fri 2 AM IST; early because scheduled runs often start hours late
     - cron: "30 20 * * 0,4"
   workflow_dispatch:
     inputs:
@@ -17,9 +15,8 @@ on:
           - "false"
           - "true"
 
-# Runs at 8:30 PM UTC, so "today" must be the IST date
 env:
-  TZ: Asia/Kolkata
+  TZ: Asia/Kolkata # cron fires the UTC evening before; dates must be IST
 
 jobs:
   post-update:
@@ -31,10 +28,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Once-a-day guard: a real (non dry-run) post saves a marker keyed by the
-      # IST date; later runs that day find it and skip posting.
+      # Post at most once per day
       - id: today
-        run: echo "date=$(TZ=Asia/Kolkata date +%F)" >> "$GITHUB_OUTPUT"
+        run: echo "date=$(date +%F)" >> "$GITHUB_OUTPUT"
 
       - id: posted
         uses: actions/cache/restore@v4
